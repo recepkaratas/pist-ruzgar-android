@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+// SÜRÜM: her güncellemede versionName'i artırın, versionCode'u 1 artırın.
+def appVersionName = "1.2.0"
+def appVersionCode = 120
+
+android {
+    namespace 'com.meteoroloji.pistruzgar'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.meteoroloji.pistruzgar"
+        minSdk 26
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('release.keystore')
+            storePassword 'pistruzgar'
+            keyAlias 'pistruzgar'
+            keyPassword 'pistruzgar'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+// Pist Rüzgâr Android, sürüm 1.2.0 (01.12.2026)

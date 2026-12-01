@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteoroloji İstasyonu</title>
+<meta name="version" content="1.2.0">
+<!-- Yazı tipi ekranı bekletmez: internet yoksa sistem yazı tipiyle açılır -->
+<style>
+:root{
+  --bg:#0E1A27; --panel:#142435; --panel2:#182B3F; --line:#24384D;
+  --text:#E6EDF3; --muted:#8DA1B4;
+  --s1:#E064C2; --s2:#5BB8E8;
+  --amber:#F0B13A; --red:#EF5350; --ok:#5FC79B;
+  --runway:#3B4B5C; --runway-mark:#E6EDF3;
+  --cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --body:"Barlow","Segoe UI",Roboto,Arial,sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#E9EEF3; --panel:#FFFFFF; --panel2:#F4F7FA; --line:#CCD6E0;
+  --text:#13212F; --muted:#5A6B7C;
+  --s1:#A8338E; --s2:#1F77B4;
+  --amber:#A86E00; --red:#C62828; --ok:#1E8A5A;
+  --runway:#56626E; --runway-mark:#FFFFFF;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1600px;margin:0 auto;padding:16px 20px 24px;display:grid;gap:14px}
+body.replaying{box-shadow:inset 0 6px 0 var(--amber)}
+
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header h1{font-family:var(--cond);font-weight:600;font-size:28px;margin:0;letter-spacing:.01em}
+.clocks{display:flex;gap:20px;margin-left:auto;align-items:baseline}
+.clock{font-family:var(--cond);font-size:30px;font-weight:600}
+.clock small{font-family:var(--body);font-size:13px;color:var(--muted);margin-left:6px;font-weight:500}
+.replaying .clock{color:var(--amber)}
+.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.replaying .status{color:var(--amber);font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.bad{background:var(--red)}
+.dot.rp{background:var(--amber)}
+
+button,.btn,select,input[type="datetime-local"]{background:var(--panel);color:var(--text);border:1px solid var(--line);
+  border-radius:6px;padding:6px 12px;font:500 14px var(--body);cursor:pointer;text-decoration:none;line-height:1.4}
+button:hover,.btn:hover{border-color:var(--muted)}
+button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--s2);outline-offset:2px}
+button.primary{background:var(--amber);color:#1a1300;border-color:var(--amber);font-weight:600}
+input[type="datetime-local"]{cursor:text;color-scheme:dark}
+:root[data-theme="light"] input[type="datetime-local"]{color-scheme:light}
+
+.banner{display:none;background:var(--red);color:#fff;padding:10px 14px;border-radius:6px;font-weight:500}
+.banner.show{display:block}
+.notice{display:none;border:1px solid var(--amber);color:var(--text);background:var(--panel);padding:10px 14px;border-radius:6px}
+.notice.show{display:block}
+.notice code{background:var(--panel2);padding:1px 6px;border-radius:4px}
+
+/* Geçmiş kayıt çubuğu */
+.replay{background:var(--panel);border:1px solid var(--amber);border-radius:10px;padding:12px 16px;display:grid;gap:10px}
+.replay[hidden]{display:none}
+.rp-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rp-row label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.rp-row .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.rp-row .end{margin-left:auto;display:flex;gap:10px}
+#rpSlider{width:100%;accent-color:var(--amber)}
+.rp-info{display:flex;gap:20px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.rp-info #rpMsg{color:var(--amber);font-weight:600}
+.rp-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+
+.runways{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rw{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  border-top:4px solid var(--c);padding:16px 20px;display:grid;
+  grid-template-columns:minmax(220px,300px) 1fr;gap:20px;align-items:center}
+.rw h2{grid-column:1/-1;margin:0;font-family:var(--cond);font-weight:600;font-size:26px;
+  display:flex;align-items:baseline;gap:12px}
+.rw h2 .hdg{font-size:16px;color:var(--muted);font-family:var(--body);font-weight:500}
+.rw h2 .state{margin-left:auto;font-size:15px;font-family:var(--body);font-weight:600;color:var(--muted)}
+.dial{width:100%;aspect-ratio:1}
+.dial text{font-family:var(--cond);fill:var(--muted)}
+
+.now{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;line-height:1}
+.big{font-family:var(--cond);font-weight:700;font-size:clamp(64px,8vw,128px);letter-spacing:-.01em}
+.big .u{font-size:.32em;font-weight:600;color:var(--muted);margin-left:4px}
+.dir{font-family:var(--cond);font-weight:600;font-size:clamp(40px,4.5vw,72px)}
+.metar{font-family:var(--cond);font-size:22px;font-weight:600;color:var(--c);margin-top:6px;letter-spacing:.04em}
+.metar span{color:var(--muted);font-family:var(--body);font-size:13px;font-weight:500;letter-spacing:0;margin-left:8px}
+
+.comp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.cbox{background:var(--panel2);border-radius:8px;padding:10px 12px;border-left:4px solid var(--line)}
+.cbox .l{font-size:13px;color:var(--muted)}
+.cbox .v{font-family:var(--cond);font-size:38px;font-weight:700;line-height:1.05}
+.cbox .s{font-size:13px;color:var(--muted)}
+.cbox.warn{border-left-color:var(--amber)} .cbox.warn .v{color:var(--amber)}
+.cbox.alarm{border-left-color:var(--red)} .cbox.alarm .v{color:var(--red)}
+
+.stats{display:flex;gap:22px;margin-top:14px;flex-wrap:wrap}
+.stat .l{font-size:13px;color:var(--muted)}
+.stat .v{font-family:var(--cond);font-size:24px;font-weight:600}
+.stat .x{font-size:14px;color:var(--muted);margin-top:2px}
+.stat .x b{font-family:var(--cond);font-size:19px;font-weight:600;color:var(--text)}
+.stat .x.warn b{color:var(--amber)} .stat .x.alarm b{color:var(--red)}
+
+.rw.nodata .live{opacity:.25}
+.rw.nodata h2 .state{color:var(--red)}
+
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.chart-head{display:flex;gap:18px;align-items:center;font-size:14px;color:var(--muted);margin-bottom:6px}
+.chart-head b{font-family:var(--cond);font-size:20px;color:var(--text);font-weight:600;margin-right:auto}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{width:18px;height:3px;border-radius:2px;display:inline-block}
+canvas{width:100%;height:200px;display:block}
+
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cell{padding:12px 16px;border-right:1px solid var(--line)}
+.cell:last-child{border-right:0}
+.cell .l{font-size:13px;color:var(--muted)}
+.cell .v{font-family:var(--cond);font-size:34px;font-weight:600;line-height:1.1}
+.cell .v .u{font-size:.5em;color:var(--muted);margin-left:3px}
+.cell .s{font-size:13px;color:var(--muted)}
+
+.sun-date{font-size:26px !important}
+.version{border-top:1px solid var(--line);padding-top:10px;text-align:center}
+.version button{background:none;border:0;color:var(--muted);font:500 14px var(--body);cursor:pointer;padding:4px 8px}
+.version button:hover{color:var(--text)}
+.version button b{font-family:var(--cond);font-size:17px;color:var(--text);font-weight:600}
+#verLog{text-align:left;max-width:760px;margin:10px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 18px}
+#verLog h3{font-family:var(--cond);font-size:19px;font-weight:600;margin:12px 0 4px}
+#verLog h3 span{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:500;margin-left:8px}
+#verLog ul{margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.5}
+.ipbtn{background:none;border:0;padding:0;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer}
+#ipForm{display:inline-flex;gap:6px;align-items:center}
+#ipForm[hidden]{display:none}
+#ipIn{width:150px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:500 15px var(--body)}
+footer{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:1100px){ .runways{grid-template-columns:1fr} }
+@media (max-width:620px){
+  .rw{grid-template-columns:1fr}
+  .dial{max-width:280px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Meteoroloji İstasyonu</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Bağlanıyor…</span></div>
+    <div class="clocks">
+      <div class="clock"><span id="utc">--:--:--</span><small>UTC</small></div>
+      <div class="clock"><span id="loc">--:--:--</span><small>Yerel</small></div>
+    </div>
+    <button id="historyBtn" type="button" style="display:none">Geçmiş kayıtlar</button>
+    <button id="themeBtn" type="button">Aydınlık tema</button>
+  </header>
+
+  <div class="banner" id="banner"></div>
+  <div class="notice" id="notice"></div>
+
+  <section class="replay" id="replay" hidden>
+    <div class="rp-row">
+      <label>Tarih ve saat <input type="datetime-local" id="rpTime" step="1"></label>
+      <button id="rpGo" type="button">Git</button>
+      <span class="sep"></span>
+      <button id="rpBack" type="button" title="10 dakika geri">−10 dk</button>
+      <button id="rpPlay" type="button">Oynat</button>
+      <button id="rpFwd" type="button" title="10 dakika ileri">+10 dk</button>
+      <label>Hız
+        <select id="rpSpeed">
+          <option value="1">1×</option><option value="10">10×</option>
+          <option value="60" selected>60×</option><option value="300">300×</option>
+        </select>
+      </label>
+      <div class="end">
+        <a class="btn" id="rpCsv" download>Bu günü CSV indir</a>
+        <button class="primary" id="rpLive" type="button">Canlıya dön</button>
+      </div>
+    </div>
+    <input type="range" id="rpSlider" min="0" max="86390" step="10" aria-label="Gün içinde zaman">
+    <div class="rp-scale"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    <div class="rp-info"><span id="rpBounds"></span><span id="rpMsg"></span></div>
+  </section>
+
+  <section class="runways" id="runways"></section>
+
+  <section class="chart">
+    <div class="chart-head">
+      <b>Son 30 Dakika Rüzgar Hızı</b>
+      <span id="chartKeys"></span>
+      <span class="key"><i style="background:repeating-linear-gradient(90deg,var(--muted) 0 4px,transparent 4px 7px)"></i>Hamle</span>
+    </div>
+    <canvas id="chart"></canvas>
+  </section>
+
+  <section class="strip">
+    <div class="cell"><div class="l">QNH (deniz seviyesi)</div><div class="v" id="qnh">---</div><div class="s" id="trend">&nbsp;</div></div>
+    <div class="cell"><div class="l">QFE (istasyon)</div><div class="v" id="qfe">---</div><div class="s">&nbsp;</div></div>
+    <div class="cell"><div class="l">Sıcaklık</div><div class="v" id="temp">---</div><div class="s" id="feels">&nbsp;</div></div>
+    <div class="cell"><div class="l">Çiy noktası</div><div class="v" id="dew">---</div><div class="s" id="spread">&nbsp;</div></div>
+    <div class="cell"><div class="l">Nem</div><div class="v" id="hum">---</div><div class="s">&nbsp;</div></div>
+    <div class="cell"><div class="l">Yağış hızı</div><div class="v" id="rrate">---</div><div class="s" id="r15">&nbsp;</div></div>
+    <div class="cell"><div class="l">Son 24 saat yağış</div><div class="v" id="r24">---</div><div class="s" id="rday">&nbsp;</div></div>
+  </section>
+
+  <section class="strip">
+    <div class="cell"><div class="l" id="sunSite">Çorlu Havalimanı</div><div class="v sun-date" id="sunDate">---</div><div class="s">Yerel saat (TSİ)</div></div>
+    <div class="cell"><div class="l">Gün doğumu</div><div class="v" id="sunRise">--:--</div><div class="s" id="sunRiseS">&nbsp;</div></div>
+    <div class="cell"><div class="l">Gün batımı</div><div class="v" id="sunSet">--:--</div><div class="s" id="sunSetS">&nbsp;</div></div>
+    <div class="cell"><div class="l">Akşam karanlığı</div><div class="v" id="sunDusk">--:--</div><div class="s" id="sunDuskS">&nbsp;</div></div>
+    <div class="cell"><div class="l">Gün ışığı süresi</div><div class="v" id="sunLen">---</div><div class="s">Doğumdan batıma</div></div>
+  </section>
+
+  <footer><span id="foot"></span><span id="rec"></span></footer>
+
+  <section class="version">
+    <button type="button" id="verBtn" aria-expanded="false" aria-controls="verLog"></button>
+    <div id="verLog" hidden></div>
+  </section>
+</div>
+
+<script>
+/* =========================================================
+   SÜRÜM — her değişiklikte artırın ve DEGISIKLIKLER.md dosyasına not düşün
+   ========================================================= */
+const APP_VERSION = "1.2.0";
+const APP_DATE = "01.12.2026";
+const CHANGELOG = [
+  ["1.2.0", "01.12.2026", [
+    "Android uygulaması: yalnızca canlı veri, kayıt ve geçmiş oynatma yok.",
+    "Veri telefonun kendi bağlantısıyla doğrudan istasyondan alınıyor; ek program gerekmiyor.",
+    "İstasyon adresi uygulama içinden değiştirilebiliyor.",
+    "Uygulama açıkken ekran kapanmıyor; arka plandayken veri çekilmiyor."]],
+  ["1.1.1", "01.12.2026", [
+    "Sürüm bilgisi programın en altına ayrı satır olarak taşındı; tıklayınca sürüm geçmişi açılıyor.",
+    "Dosya adları sürüm numarasını içeriyor (ör. pist-ruzgar-v1.1.1.html).",
+    "server.py klasördeki en yeni sürümlü arayüz dosyasını kendiliğinden buluyor."]],
+  ["1.1.0", "01.12.2026", [
+    "2 dk ortalama, 10 dk ortalama ve 10 dk maksimumun altında yan rüzgâr bileşeni (15 kt sarı, 20 kt kırmızı).",
+    "Ayrı \"Hamlede yan rüzgâr\" kutusu kaldırıldı; bilgi 10 dk maksimumun altında.",
+    "Sürüm takibi başladı."]],
+  ["1.0.0", "30.10.2026", [
+    "Pist başı pusulaları, karşı/yan rüzgâr bileşenleri, rapor biçiminde rüzgâr, 30 dk grafik.",
+    "Basınç, sıcaklık, çiy noktası, nem ve yağış şeridi; karanlık/aydınlık tema.",
+    "Kayıt sunucusu, geçmiş kayıtları yeniden oynatma ve CSV indirme.",
+    "Windows desteği, son 10 dk yön okları, Çorlu gün doğumu/batımı/akşam karanlığı.",
+    "Telefonda ek program kurmadan yer imi ile canlı izleme."]],
+];
+
+/* =========================================================
+   AYARLAR
+   ========================================================= */
+// Sayfa server.py üzerinden açıldıysa veriyi sunucudan alır ve geçmiş kayıtlar açılır.
+// Dosya doğrudan çift tıklanarak açıldıysa istasyona bağlanır, yalnızca canlı çalışır.
+const SERVER = false;
+const NATIVE = typeof window.Native !== "undefined";
+const STATION_IP = NATIVE ? (Native.getStation() || "10.1.7.8") : "10.1.7.8";
+const CONFIG = {
+  baseUrl: "http://" + STATION_IP,
+  windUnit: "kt",      // "kt" veya "mph" (server.py içindeki WIND_UNIT ile aynı olmalı)
+  sensors: [
+    { txid: 1, runway: "04", other: "22", heading: 40,  color: "--s1" },
+    { txid: 2, runway: "22", other: "04", heading: 220, color: "--s2" },
+  ],
+  crosswindWarn: 15, crosswindAlarm: 20, tailwindWarn: 5, gustDelta: 10,
+  rtInterval: 2000, ccInterval: 10000, staleAfter: 20000, historyMinutes: 30,
+  // Gün doğumu/batımı hesabı için Çorlu Havalimanı (LTBU) konumu
+  site: { name: "Çorlu Havalimanı (LTBU)", lat: 41.1383, lon: 27.9192, tz: "Europe/Istanbul" },
+};
+
+/* ---------- Birim dönüşümleri ---------- */
+const kt   = v => v == null ? null : (CONFIG.windUnit === "mph" ? v * 0.868976 : v);
+const fToC = v => v == null ? null : (v - 32) * 5 / 9;
+const hPa  = v => v == null ? null : v * 33.8639;
+const RAIN_MM = {1: 0.254, 2: 0.2, 3: 0.1, 4: 0.0254};
+const rainMm = (count, size) => count == null ? null : count * (RAIN_MM[size] || 0.2);
+const pad = (n, w = 3) => String(Math.round(n)).padStart(w, "0");
+const fmt = (v, d = 0) => v == null || isNaN(v) ? "---" : v.toFixed(d);
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const two = n => String(n).padStart(2, "0");
+const $ = id => document.getElementById(id);
+
+/* ---------- Durum ---------- */
+let mode = "live";                 // "live" | "replay"
+let playT = 0, playing = false, chunk = null, loadingChunk = null;
+const clock = () => mode === "live" ? Date.now() : playT;
+const state = { cc: {}, bar: null, rt: {}, lastOk: 0 };
+let history = [];                  // grafik noktaları: {t, [txid]: {s, g}}
+
+/* ---------- Tema ---------- */
+const root = document.documentElement;
+function setTheme(t){
+  root.dataset.theme = t;
+  $("themeBtn").textContent = t === "light" ? "Karanlık tema" : "Aydınlık tema";
+  try { localStorage.setItem("wx-theme", t); } catch(e){}
+  buildDials(); drawChart();
+}
+$("themeBtn").onclick = () => setTheme(root.dataset.theme === "light" ? "dark" : "light");
+
+/* ---------- Pist panelleri ---------- */
+CONFIG.sensors.forEach(s => {
+  const el = document.createElement("article");
+  el.className = "rw"; el.id = "rw" + s.txid;
+  el.style.setProperty("--c", `var(${s.color})`);
+  el.innerHTML = `
+    <h2>${s.runway} Pist Başı <span class="hdg">pist yönü ${pad(s.heading)}°</span><span class="state" data-k="state"></span></h2>
+    <div class="dial" data-k="dial"></div>
+    <div class="live">
+      <div class="now">
+        <div class="big"><span data-k="spd">--</span><span class="u">kt</span></div>
+        <div class="dir" data-k="dir">---°</div>
+      </div>
+      <div class="metar"><span data-k="metar">-----KT</span><span>2 dk ortalama, rapor biçiminde</span></div>
+      <div class="comp">
+        <div class="cbox" data-k="hbox"><div class="l" data-k="hlabel">Karşı rüzgâr</div><div class="v" data-k="head">--</div><div class="s">kt, 2 dk ortalama</div></div>
+        <div class="cbox" data-k="xbox"><div class="l">Yan rüzgâr</div><div class="v" data-k="cross">--</div><div class="s" data-k="xside">&nbsp;</div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="l">2 dk ortalama</div><div class="v" data-k="a2">---</div><div class="x" data-k="a2x">&nbsp;</div></div>
+        <div class="stat"><div class="l">10 dk ortalama</div><div class="v" data-k="a10">---</div><div class="x" data-k="a10x">&nbsp;</div></div>
+        <div class="stat"><div class="l">10 dk maksimum</div><div class="v" data-k="h10">---</div><div class="x" data-k="h10x">&nbsp;</div></div>
+      </div>
+    </div>`;
+  $("runways").appendChild(el);
+});
+const q = (txid, k) => document.querySelector(`#rw${txid} [data-k="${k}"]`);
+$("chartKeys").innerHTML = CONFIG.sensors.map(s =>
+  `<span class="key" style="margin-right:12px"><i style="background:var(${s.color})"></i>${s.runway}</span>`).join("");
+
+/* ---------- Pusula + pist (SVG) ---------- */
+function buildDials(){
+  CONFIG.sensors.forEach(s => {
+    const c = cssVar(s.color);
+    let ticks = "";
+    for (let a = 0; a < 360; a += 10) {
+      const major = a % 30 === 0;
+      ticks += `<line x1="0" y1="-104" x2="0" y2="${major ? -94 : -99}" stroke="${cssVar("--muted")}" stroke-width="${major ? 1.6 : .8}" transform="rotate(${a})"/>`;
+    }
+    const lbl = [["K",0],["D",90],["G",180],["B",270]].map(([t,a]) => {
+      const r = 82, x = r*Math.sin(a*Math.PI/180), y = -r*Math.cos(a*Math.PI/180);
+      return `<text x="${x}" y="${y+6}" text-anchor="middle" font-size="17" font-weight="600">${t}</text>`;
+    }).join("");
+    const mark = cssVar("--runway-mark");
+    q(s.txid, "dial").innerHTML =
+      `<svg viewBox="-126 -126 252 252" class="dial" role="img" aria-label="${s.runway} Pist Başı rüzgâr yönü">
+        <circle r="104" fill="none" stroke="${cssVar("--line")}" stroke-width="1"/>
+        ${ticks}${lbl}
+        <g transform="rotate(${s.heading})">
+          <rect x="-13" y="-68" width="26" height="136" rx="2" fill="${cssVar("--runway")}"/>
+          <line x1="0" y1="-30" x2="0" y2="30" stroke="${mark}" stroke-width="1.5" stroke-dasharray="7 6" opacity=".7"/>
+          <text x="0" y="60" text-anchor="middle" font-size="15" font-weight="700" style="fill:${mark}">${s.runway}</text>
+          <g transform="rotate(180)"><text x="0" y="60" text-anchor="middle" font-size="13" font-weight="600" style="fill:${mark}" opacity=".6">${s.other}</text></g>
+          <circle cx="0" cy="71" r="5" fill="${c}" stroke="${cssVar("--panel")}" stroke-width="2"/>
+        </g>
+        <g data-k="trail"></g>
+        <g data-k="arrow" style="display:none">
+          <line x1="0" y1="-104" x2="0" y2="-40" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
+          <path d="M0,-26 L-11,-46 L11,-46 Z" fill="${c}"/>
+        </g>
+        <text data-k="calm" x="0" y="8" text-anchor="middle" font-size="22" font-weight="700" style="display:none;fill:${cssVar("--text")}">SAKİN</text>
+      </svg>`;
+  });
+  render();
+}
+
+/* ---------- Son 10 dakikanın yön izi ---------- */
+// Her dakika için bir soluk ok: yeni olan daha belirgin, eski olan daha silik.
+function drawTrail(s){
+  const g = q(s.txid, "trail");
+  if (!g) return;
+  const now = clock(), col = cssVar(s.color);
+  let html = "";
+  if (state.cc[s.txid] && state.cc[s.txid].wind_speed_last != null){
+    for (let i = 10; i >= 1; i--){
+      const target = now - i * 60000;
+      let pt = null;
+      for (let k = history.length - 1; k >= 0; k--){
+        const p = history[k];
+        if (p.t > target) continue;
+        if (target - p.t > 60000) break;
+        if (p[s.txid] && p[s.txid].d != null){ pt = p[s.txid]; break; }
+      }
+      if (!pt || pt.s == null || pt.s < 1) continue;          // sakin anlarda ok yok
+      const op = (0.55 - (i - 1) * 0.045).toFixed(3);          // 1 dk önce 0.55 → 10 dk önce 0.15
+      // Halkanın dışında, merkeze bakan küçük ok: ana okla asla çakışmaz
+      html += `<path transform="rotate(${pt.d})" opacity="${op}" fill="${col}"
+        d="M0,-107 L-6,-121 L6,-121 Z"/>`;
+    }
+  }
+  g.innerHTML = html;
+}
+
+/* ---------- Hesaplar ---------- */
+function components(spd, dir, hdg){
+  if (spd == null || dir == null) return null;
+  const a = (dir - hdg) * Math.PI / 180;
+  return { head: spd * Math.cos(a), cross: spd * Math.sin(a) };
+}
+function metar(dir, spd, gust){
+  if (spd == null) return "-----KT";
+  if (spd < 1) return "00000KT";
+  let d = Math.round(dir / 10) * 10; if (d === 0) d = 360;
+  let m = pad(d) + pad(spd, 2);
+  if (gust != null && gust - spd >= CONFIG.gustDelta) m += "G" + pad(gust, 2);
+  return m + "KT";
+}
+
+/* ---------- Ekranı güncelle ---------- */
+function render(){
+  CONFIG.sensors.forEach(s => {
+    drawTrail(s);
+    const c = state.cc[s.txid];
+    const el = $("rw" + s.txid);
+    const has = c && c.wind_speed_last != null;
+    el.classList.toggle("nodata", !has);
+    const arrowEl = q(s.txid, "arrow"), calmEl = q(s.txid, "calm");
+    if (!has) {
+      q(s.txid, "state").textContent =
+        c ? "Sensörden veri gelmiyor" : (mode === "replay" ? "Bu zamanda kayıt yok" : "Veri bekleniyor");
+      ["spd","head","cross"].forEach(k => q(s.txid,k).textContent = "--");
+      q(s.txid,"dir").textContent = "---°";
+      ["a2","a10","h10"].forEach(k => q(s.txid,k).textContent = "---");
+      ["a2x","a10x","h10x"].forEach(k => { const e = q(s.txid,k); e.className = "x"; e.innerHTML = "&nbsp;"; });
+      q(s.txid,"metar").textContent = "-----KT";
+      q(s.txid,"xside").innerHTML = "&nbsp;";
+      q(s.txid,"hbox").className = q(s.txid,"xbox").className = "cbox";
+      if (arrowEl) arrowEl.style.display = "none";
+      if (calmEl) calmEl.style.display = "none";
+      return;
+    }
+    q(s.txid, "state").textContent = c.trans_battery_flag ? "Verici pili zayıf" : "";
+
+    const r = state.rt[s.txid];
+    const fresh = r && clock() - r.t < 3 * CONFIG.rtInterval && clock() >= r.t;
+    const spd = kt(fresh ? r.spd : c.wind_speed_last);
+    const dir = fresh ? r.dir : c.wind_dir_last;
+
+    const calm = spd < 1;
+    q(s.txid,"spd").textContent = fmt(spd);
+    q(s.txid,"dir").textContent = calm ? "SAKİN" : pad(dir) + "°";
+    if (arrowEl){
+      arrowEl.style.display = calm ? "none" : "";
+      arrowEl.setAttribute("transform", `rotate(${dir})`);
+      calmEl.style.display = calm ? "" : "none";
+    }
+
+    const a2 = kt(c.wind_speed_avg_last_2_min), d2 = c.wind_dir_scalar_avg_last_2_min;
+    const h10 = kt(c.wind_speed_hi_last_10_min), dh10 = c.wind_dir_at_hi_speed_last_10_min;
+    q(s.txid,"metar").textContent = metar(d2, a2, h10);
+    q(s.txid,"a2").textContent  = a2 == null ? "---" : `${fmt(a2)} kt ${pad(d2)}°`;
+    q(s.txid,"a10").textContent = c.wind_speed_avg_last_10_min == null ? "---" :
+      `${fmt(kt(c.wind_speed_avg_last_10_min))} kt ${pad(c.wind_dir_scalar_avg_last_10_min)}°`;
+    q(s.txid,"h10").textContent = h10 == null ? "---" : `${fmt(h10)} kt ${pad(dh10)}°`;
+
+    const cp = components(a2, d2, s.heading);
+    const hb = q(s.txid,"hbox"), xb = q(s.txid,"xbox");
+    hb.className = xb.className = "cbox";
+    if (cp){
+      const tail = cp.head < -0.5;
+      q(s.txid,"hlabel").textContent = tail ? "Arka rüzgâr" : "Karşı rüzgâr";
+      q(s.txid,"head").textContent = fmt(Math.abs(cp.head));
+      if (tail && -cp.head >= CONFIG.tailwindWarn) hb.classList.add("warn");
+      const x = Math.abs(cp.cross);
+      q(s.txid,"cross").textContent = fmt(x);
+      q(s.txid,"xside").textContent = x < 0.5 ? "kt" : `kt, ${cp.cross > 0 ? "sağdan" : "soldan"}`;
+      if (x >= CONFIG.crosswindAlarm) xb.classList.add("alarm");
+      else if (x >= CONFIG.crosswindWarn) xb.classList.add("warn");
+    }
+    // Ortalama ve maksimum değerlerin altında yan rüzgâr bileşeni
+    const xline = (k, spd, dir) => {
+      const e = q(s.txid, k), cc = components(spd, dir, s.heading);
+      e.className = "x";
+      if (!cc){ e.innerHTML = "&nbsp;"; return; }
+      const x = Math.abs(cc.cross);
+      e.innerHTML = x < 0.5 ? "Yan <b>0</b> kt" : `Yan <b>${fmt(x)}</b> kt ${cc.cross > 0 ? "sağdan" : "soldan"}`;
+      if (x >= CONFIG.crosswindAlarm) e.classList.add("alarm");
+      else if (x >= CONFIG.crosswindWarn) e.classList.add("warn");
+    };
+    xline("a2x", a2, d2);
+    xline("a10x", kt(c.wind_speed_avg_last_10_min), c.wind_dir_scalar_avg_last_10_min);
+    xline("h10x", h10, dh10);
+  });
+
+  const set = (id, html) => $(id).innerHTML = html;
+  const m = Object.values(state.cc).find(c => c && c.temp != null);
+  if (m){
+    const t = fToC(m.temp), d = fToC(m.dew_point);
+    set("temp", `${fmt(t,1)}<span class="u">°C</span>`);
+    set("feels", m.wind_chill != null ? `Hissedilen ${fmt(fToC(m.wind_chill),1)} °C` : "&nbsp;");
+    set("dew", `${fmt(d,1)}<span class="u">°C</span>`);
+    set("spread", `Sıcaklıkla fark ${fmt(t - d,1)} °C`);
+    set("hum", `${fmt(m.hum,0)}<span class="u">%</span>`);
+    set("rrate", `${fmt(rainMm(m.rain_rate_last, m.rain_size),1)}<span class="u">mm/sa</span>`);
+    set("r15", `Son 15 dk ${fmt(rainMm(m.rainfall_last_15_min, m.rain_size),1)} mm`);
+    set("r24", `${fmt(rainMm(m.rainfall_last_24_hr, m.rain_size),1)}<span class="u">mm</span>`);
+    set("rday", `Bugün ${fmt(rainMm(m.rainfall_daily, m.rain_size),1)} mm`);
+  } else {
+    ["temp","dew","hum","rrate","r24"].forEach(id => set(id, "---"));
+    ["feels","spread","r15","rday"].forEach(id => set(id, "&nbsp;"));
+  }
+  if (state.bar){
+    set("qnh", `${fmt(hPa(state.bar.bar_sea_level),1)}<span class="u">hPa</span>`);
+    set("qfe", `${fmt(hPa(state.bar.bar_absolute),1)}<span class="u">hPa</span>`);
+    const tr = hPa(state.bar.bar_trend);
+    set("trend", tr == null ? "&nbsp;" :
+      `3 saatte ${tr > 0 ? "+" : ""}${fmt(tr,1)} hPa, ${tr > 0.3 ? "yükseliyor" : tr < -0.3 ? "düşüyor" : "sabit"}`);
+  } else {
+    set("qnh", "---"); set("qfe", "---"); set("trend", "&nbsp;");
+  }
+}
+
+/* ---------- Canlı veri ---------- */
+// Android'de istekleri uygulamanın kendisi yapar (tarayıcı kısıtlamalarına takılmaz)
+const nativeWait = {}; let nativeSeq = 0;
+window.__nativeDone = (id, code, body, err) => { const f = nativeWait[id]; if (f){ delete nativeWait[id]; f(code, body, err); } };
+async function getJSON(path){
+  if (NATIVE) return new Promise((resolve, reject) => {
+    const id = "r" + (++nativeSeq);
+    const to = setTimeout(() => { delete nativeWait[id]; reject(new Error("zaman aşımı")); }, 8000);
+    nativeWait[id] = (code, body, err) => {
+      clearTimeout(to);
+      if (err) return reject(new Error(err));
+      if (code < 200 || code >= 300) return reject(new Error("HTTP " + code));
+      try { resolve(JSON.parse(body)); } catch(e){ reject(e); }
+    };
+    Native.get(id, CONFIG.baseUrl + path);
+  });
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(CONFIG.baseUrl + path, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+
+async function pollCC(){
+  if (mode !== "live") return;
+  try {
+    const j = await getJSON("/wll_cc");
+    if (mode !== "live") return;
+    (j?.data?.conditions || []).forEach(c => {
+      if (c.data_structure_type === 1) state.cc[c.txid] = c;
+      else if (c.data_structure_type === 3) state.bar = c;
+    });
+    state.lastOk = Date.now();
+    render();
+  } catch(e){ console.warn("wll_cc alınamadı:", e); }
+}
+
+async function pollRT(){
+  if (mode !== "live") return;
+  try {
+    const j = await getJSON("/wll_rt");
+    if (mode !== "live") return;
+    (j?.data?.conditions || j?.conditions || []).forEach(c => {
+      if (c.txid != null && c.wind_speed_last != null)
+        state.rt[c.txid] = { spd: c.wind_speed_last, dir: c.wind_dir_last, t: Date.now() };
+    });
+    state.lastOk = Date.now();
+    render();
+  } catch(e){}
+}
+
+function sample(){
+  if (mode !== "live") return;
+  const p = { t: Date.now() };
+  CONFIG.sensors.forEach(s => {
+    const c = state.cc[s.txid];
+    if (c && c.wind_speed_last != null){
+      const r = state.rt[s.txid];
+      const fresh = r && Date.now() - r.t < 3 * CONFIG.rtInterval;
+      p[s.txid] = { s: kt(fresh ? r.spd : c.wind_speed_last), g: kt(c.wind_speed_hi_last_2_min),
+                    d: fresh ? r.dir : c.wind_dir_last };
+    }
+  });
+  history.push(p);
+  const cut = Date.now() - CONFIG.historyMinutes * 60000;
+  while (history.length && history[0].t < cut) history.shift();
+  drawChart();
+}
+
+// Grafik noktalarını kayıtlı satırlardan üret
+function pointsFromRows(rows, from, to){
+  return rows.filter(r => r.ts >= from && r.ts <= to && r.wind_speed_last != null)
+    .map(r => ({ t: r.ts, [r.txid]: { s: kt(r.wind_speed_last), g: kt(r.wind_speed_hi_last_2_min), d: r.wind_dir_last } }));
+}
+
+// Sayfa açılınca grafiği sunucudaki son 30 dakikayla doldur
+async function prefillLive(){
+  if (!SERVER) return;
+  try {
+    const now = Date.now(), from = now - CONFIG.historyMinutes * 60000;
+    const j = await getJSON(`/api/range?from=${from}&to=${now}`);
+    history = pointsFromRows(j.cc, from, now);
+    drawChart();
+  } catch(e){}
+}
+
+/* ---------- Grafik ---------- */
+const canvas = $("chart");
+function drawChart(){
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  const L = 36, R = 8, T = 8, B = 22;
+  const now = clock(), span = CONFIG.historyMinutes * 60000;
+  let max = 10;
+  history.forEach(p => CONFIG.sensors.forEach(s => { if (p[s.txid]) max = Math.max(max, p[s.txid].s || 0, p[s.txid].g || 0); }));
+  max = Math.ceil((max + 2) / 5) * 5;
+  const X = t => L + (w - L - R) * (1 - (now - t) / span);
+  const Y = v => T + (h - T - B) * (1 - v / max);
+
+  g.font = "12px Barlow, Arial, sans-serif";
+  g.fillStyle = cssVar("--muted"); g.strokeStyle = cssVar("--line"); g.lineWidth = 1;
+  for (let v = 0; v <= max; v += 5){
+    g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke();
+    g.fillText(v, 6, Y(v) + 4);
+  }
+  for (let m = 0; m <= CONFIG.historyMinutes; m += 10){
+    const x = X(now - m * 60000);
+    const label = m === 0 ? (mode === "live" ? "şimdi" : fmtTime(now)) : `-${m} dk`;
+    g.fillText(label, x - (m === 0 ? g.measureText(label).width : 16), h - 5);
+  }
+  CONFIG.sensors.forEach(s => {
+    const col = cssVar(s.color);
+    ["g","s"].forEach(k => {
+      g.beginPath(); let last = null;
+      g.strokeStyle = col; g.lineWidth = k === "s" ? 2.5 : 1.2;
+      g.setLineDash(k === "g" ? [4,3] : []);
+      history.forEach(p => {
+        const d = p[s.txid];
+        if (!d || d[k] == null || p.t > now || p.t < now - span) return;
+        const x = X(p.t), y = Y(d[k]);
+        if (last != null && p.t - last < 60000) g.lineTo(x, y); else g.moveTo(x, y);
+        last = p.t;
+      });
+      g.stroke();
+    });
+  });
+  g.setLineDash([]);
+}
+window.addEventListener("resize", drawChart);
+
+/* =========================================================
+   GEÇMİŞ KAYITLAR (yeniden oynatma)
+   ========================================================= */
+const fmtTime = t => { const d = new Date(t); return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+const fmtDate = t => new Date(t).toLocaleString("tr-TR");
+const dayStart = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const toLocalInput = t => { const d = new Date(t);
+  return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+
+function lastBefore(arr, t){
+  let lo = 0, hi = arr.length - 1, ans = null;
+  while (lo <= hi){
+    const mid = (lo + hi) >> 1;
+    if (arr[mid].ts <= t){ ans = arr[mid]; lo = mid + 1; } else hi = mid - 1;
+  }
+  return ans;
+}
+
+async function loadChunk(t){
+  const from = t - (CONFIG.historyMinutes + 1) * 60000, to = t + 60 * 60000;
+  const j = await getJSON(`/api/range?from=${from}&to=${to}`);
+  const c = { from, to, cc: {}, rt: {}, bar: j.bar, all: j.cc };
+  j.cc.forEach(r => (c.cc[r.txid] ||= []).push(r));
+  j.rt.forEach(r => (c.rt[r.txid] ||= []).push(r));
+  chunk = c;
+}
+
+async function seek(t){
+  playT = Math.min(t, Date.now());
+  const needLoad = !chunk || playT - (CONFIG.historyMinutes + 1) * 60000 < chunk.from || playT > chunk.to - 5 * 60000;
+  if (needLoad){
+    if (!loadingChunk){
+      $("rpMsg").textContent = "Kayıtlar yükleniyor…";
+      loadingChunk = loadChunk(playT).catch(e => { $("rpMsg").textContent = "Kayıtlar alınamadı: " + e.message; })
+                                     .finally(() => loadingChunk = null);
+    }
+    await loadingChunk;
+  }
+  applyAt();
+}
+
+function applyAt(){
+  if (!chunk) return;
+  state.cc = {}; state.rt = {}; state.bar = null;
+  CONFIG.sensors.forEach(s => {
+    const r = lastBefore(chunk.cc[s.txid] || [], playT);
+    if (r && playT - r.ts < 30000) state.cc[s.txid] = r;
+    const w = lastBefore(chunk.rt[s.txid] || [], playT);
+    if (w) state.rt[s.txid] = { spd: w.spd, dir: w.dir, t: w.ts };
+  });
+  const b = lastBefore(chunk.bar || [], playT);
+  if (b && playT - b.ts < 60000) state.bar = b;
+  history = pointsFromRows(chunk.all, playT - CONFIG.historyMinutes * 60000, playT);
+
+  const any = Object.keys(state.cc).length > 0;
+  $("rpMsg").textContent = any ? "" : "Bu zamanda kayıt yok. Başka bir saat seçin.";
+  render(); drawChart(); updateReplayUI(); tick();
+}
+
+function updateReplayUI(){
+  if (document.activeElement !== $("rpTime")) $("rpTime").value = toLocalInput(playT);
+  if (document.activeElement !== $("rpSlider")) $("rpSlider").value = Math.round((playT - dayStart(playT)) / 1000);
+  const ds = dayStart(playT);
+  $("rpCsv").href = `/api/export.csv?from=${ds}&to=${ds + 86400000 - 1}`;
+  $("rpPlay").textContent = playing ? "Duraklat" : "Oynat";
+}
+
+async function enterReplay(){
+  mode = "replay"; playing = false;
+  document.body.classList.add("replaying");
+  $("replay").hidden = false; $("historyBtn").hidden = true;
+  try {
+    const b = await getJSON("/api/bounds");
+    if (b.first){
+      $("rpBounds").textContent = `Kayıtlar: ${fmtDate(b.first)} ile ${fmtDate(b.last)} arası`;
+      $("rpTime").min = toLocalInput(b.first); $("rpTime").max = toLocalInput(Date.now());
+    } else $("rpBounds").textContent = "Henüz kayıt yok. Sunucu çalıştıkça kayıt birikecek.";
+  } catch(e){ $("rpBounds").textContent = "Sunucuya ulaşılamadı."; }
+  chunk = null;
+  await seek(Date.now() - 60 * 60000);
+}
+
+function goLive(){
+  mode = "live"; playing = false; chunk = null;
+  document.body.classList.remove("replaying");
+  $("replay").hidden = true; $("historyBtn").hidden = false;
+  state.cc = {}; state.rt = {}; state.bar = null; history = [];
+  render(); prefillLive(); pollCC(); pollRT(); tick();
+}
+
+$("historyBtn").onclick = () => {
+  if (SERVER) return enterReplay();
+  const n = $("notice");
+  n.innerHTML = 'Geçmiş kayıtlar için kayıt sunucusu gerekiyor. <code>server.py</code> dosyasını başlatın (Windows\'ta <code>baslat.bat</code>), ardından sayfayı <code>http://localhost:8080</code> adresinden açın.';
+  n.classList.add("show");
+};
+$("rpLive").onclick = goLive;
+$("rpGo").onclick = () => { const t = new Date($("rpTime").value).getTime(); if (!isNaN(t)) seek(t); };
+$("rpTime").addEventListener("keydown", e => { if (e.key === "Enter") $("rpGo").click(); });
+$("rpBack").onclick = () => seek(playT - 10 * 60000);
+$("rpFwd").onclick  = () => seek(playT + 10 * 60000);
+$("rpPlay").onclick = () => { playing = !playing; updateReplayUI(); };
+$("rpSlider").addEventListener("input", e => {
+  const t = dayStart(playT) + e.target.value * 1000;
+  $("rpTime").value = toLocalInput(t);
+});
+$("rpSlider").addEventListener("change", e => { $("rpSlider").blur(); seek(dayStart(playT) + e.target.value * 1000); });
+
+let lastFrame = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = now - lastFrame; lastFrame = now;
+  if (mode !== "replay" || !playing || loadingChunk) return;
+  const next = playT + dt * Number($("rpSpeed").value);
+  if (next >= Date.now() - 5000){ goLive(); return; }   // şimdiye yetişince canlıya geç
+  seek(next);
+}, 250);
+
+/* ---------- Gün doğumu / batımı / akşam karanlığı ----------
+   Çevrimdışı astronomik hesap (NOAA/SunCalc yöntemi), internet gerekmez.
+   Gün doğumu ve batımı: güneş merkezi ufkun 0.833° altında (kırılma + güneş yarıçapı).
+   Akşam karanlığı: sivil alacakaranlık sonu, güneş ufkun 6° altında. */
+const SUN = (() => {
+  const rad = Math.PI / 180, dayMs = 864e5, J1970 = 2440588, J2000 = 2451545, J0 = 0.0009, e = rad * 23.4397;
+  const toDays = t => t / dayMs - 0.5 + J1970 - J2000;
+  const fromJ = j => (j + 0.5 - J1970) * dayMs;
+  return function(t, lat, lon){
+    const lw = rad * -lon, phi = rad * lat, d = toDays(t);
+    const n = Math.round(d - J0 - lw / (2 * Math.PI));
+    const ds = J0 + lw / (2 * Math.PI) + n;
+    const M = rad * (357.5291 + 0.98560028 * ds);
+    const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const L = M + C + rad * 102.9372 + Math.PI;
+    const dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const Jnoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+    const at = h => {
+      const w = Math.acos((Math.sin(h * rad) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
+      const Jset = J2000 + (J0 + (w + lw) / (2 * Math.PI) + n) + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+      return { rise: fromJ(Jnoon - (Jset - Jnoon)), set: fromJ(Jset) };
+    };
+    const sr = at(-0.833), civ = at(-6);
+    return { sunrise: sr.rise, sunset: sr.set, dusk: civ.set, dawn: civ.rise };
+  };
+})();
+
+const tzFmt = (t, opts) => new Date(t).toLocaleString("tr-TR", { timeZone: CONFIG.site.tz, ...opts });
+const hm = t => tzFmt(t, { hour: "2-digit", minute: "2-digit" });
+function until(t, now){
+  const m = Math.round((t - now) / 60000);
+  if (m <= 0) return "geçti";
+  return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk sonra` : `${m} dk sonra`;
+}
+let sunKey = "", sunData = null;
+function updateSun(){
+  const now = clock();
+  // İlgili günün yerel öğle vakti (gün değişimine karşı güvenli)
+  const ymd = tzFmt(now, { year: "numeric", month: "2-digit", day: "2-digit" });
+  if (ymd !== sunKey){
+    const [dd, mm, yy] = ymd.split(".").map(Number);
+    sunData = SUN(Date.UTC(yy, mm - 1, dd, 9, 0, 0), CONFIG.site.lat, CONFIG.site.lon);
+    sunKey = ymd;
+    $("sunSite").textContent = CONFIG.site.name;
+    $("sunDate").textContent = tzFmt(now, { day: "numeric", month: "long", year: "numeric", weekday: "long" });
+    $("sunRise").textContent = hm(sunData.sunrise);
+    $("sunSet").textContent  = hm(sunData.sunset);
+    $("sunDusk").textContent = hm(sunData.dusk);
+    const len = Math.round((sunData.sunset - sunData.sunrise) / 60000);
+    $("sunLen").textContent = `${Math.floor(len / 60)} sa ${len % 60} dk`;
+  }
+  $("sunRiseS").textContent = until(sunData.sunrise, now);
+  $("sunSetS").textContent  = until(sunData.sunset, now);
+  $("sunDuskS").textContent = `Sivil alacakaranlık sonu, ${until(sunData.dusk, now)}`;
+}
+
+/* ---------- Saat, durum, kayıt bilgisi ---------- */
+function tick(){
+  updateSun();
+  const d = new Date(clock());
+  $("utc").textContent = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
+  $("loc").textContent = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  const b = $("banner");
+  if (mode === "replay"){
+    $("dot").className = "dot rp";
+    $("statusText").textContent = `Geçmiş kayıt: ${fmtDate(playT)}`;
+    b.classList.remove("show");
+    return;
+  }
+  const age = state.lastOk ? Date.now() - state.lastOk : Infinity;
+  const ok = age < CONFIG.staleAfter;
+  $("dot").className = "dot " + (ok ? "ok" : "bad");
+  $("statusText").textContent = !state.lastOk ? "Bağlanıyor…" : `Canlı, son veri ${Math.round(age/1000)} sn önce`;
+  b.classList.toggle("show", (state.lastOk && !ok) || (!state.lastOk && performance.now() > CONFIG.staleAfter));
+  b.textContent = SERVER
+    ? `${Math.round(CONFIG.staleAfter/1000)} saniyedir güncel veri yok. server.py'nin çalıştığını ve istasyonun (10.1.7.8) erişilebilir olduğunu kontrol edin. Ekrandaki değerler güncel değil.`
+    : `${CONFIG.baseUrl} adresinden ${Math.round(CONFIG.staleAfter/1000)} saniyedir veri alınamıyor. Telefonun istasyonun ağına (Wi-Fi) bağlı olduğunu ve istasyon adresinin doğru olduğunu kontrol edin. Ekrandaki değerler güncel değil.`;
+}
+
+async function recStatus(){
+  if (!SERVER) return;
+  try {
+    const s = await getJSON("/api/status");
+    $("rec").textContent = `Kayıt açık, veritabanı ${(s.db_bytes / 1048576).toFixed(1)} MB`;
+  } catch(e){ $("rec").textContent = "Kayıt sunucusuna ulaşılamıyor"; }
+}
+
+/* ---------- Başlat ---------- */
+$("verBtn").innerHTML = `Meteoroloji İstasyonu, sürüm <b>${APP_VERSION}</b> Android (${APP_DATE}). Sürüm geçmişi için dokunun.`;
+$("verLog").innerHTML = CHANGELOG.map(([v, d, items]) =>
+  `<h3>${v}<span>${d}</span></h3><ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`).join("");
+$("verBtn").onclick = () => {
+  const open = $("verLog").hidden;
+  $("verLog").hidden = !open; $("verBtn").setAttribute("aria-expanded", open);
+};
+document.title = `Meteoroloji İstasyonu v${APP_VERSION}`;
+$("foot").innerHTML = `<button type="button" class="ipbtn" id="ipBtn">İstasyon: ${STATION_IP}, değiştir</button>
+  <span id="ipForm" hidden><input id="ipIn" inputmode="decimal" value="${STATION_IP}" aria-label="İstasyon IP adresi">
+  <button type="button" id="ipSave">Kaydet</button></span>
+  <span>Yardımcı bilgi ekranıdır, resmi METAR/ATIS yerine geçmez.</span>`;
+$("ipBtn").onclick = () => { $("ipForm").hidden = false; $("ipBtn").hidden = true; $("ipIn").focus(); };
+$("ipSave").onclick = () => {
+  const v = $("ipIn").value.trim();
+  if (!/^[0-9a-zA-Z.\-]+(:[0-9]+)?$/.test(v)){ $("ipIn").style.borderColor = "var(--red)"; return; }
+  if (NATIVE) Native.setStation(v);
+  location.reload();
+};
+
+let saved = "dark"; try { saved = localStorage.getItem("wx-theme") || "dark"; } catch(e){}
+root.dataset.theme = saved;
+$("themeBtn").textContent = saved === "light" ? "Karanlık tema" : "Aydınlık tema";
+buildDials();
+prefillLive(); pollCC(); pollRT(); recStatus();
+setInterval(pollCC, CONFIG.ccInterval);
+setInterval(pollRT, CONFIG.rtInterval);
+setInterval(sample, 5000);
+setInterval(tick, 1000); tick();
+setInterval(recStatus, 30000);
+</script>
+</body>
+</html>
+<!-- Pist Rüzgâr Android arayüzü, sürüm 1.2.0 (01.12.2026) -->
