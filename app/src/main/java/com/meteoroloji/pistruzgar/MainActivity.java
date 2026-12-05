@@ -123,4 +123,4 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 }
-// Pist Rüzgâr Android, sürüm 1.4.0 (05.12.2026)
+// Pist Rüzgâr Android, sürüm 1.5.0 (05.12.2026)
