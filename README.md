@@ -3,7 +3,7 @@
 Çorlu pist başı meteoroloji istasyonunun canlı verisini gösteren Android uygulaması.
 Kayıt ve geçmiş oynatma yoktur; yalnızca canlı veri.
 
-**Sürüm 1.2.0** (01.12.2026)
+**Sürüm 1.4.0** (05.12.2026)
 
 ## APK nasıl alınır
 Depoya her gönderimde GitHub Actions APK'yı derler ve **Releases** bölümüne
@@ -21,4 +21,4 @@ bir artırın; `app/src/main/assets/index.html` içindeki `APP_VERSION` aynı ol
 Yardımcı bilgi ekranıdır, resmi METAR/ATIS yerine geçmez.
 
 ---
-Pist Rüzgâr Android, sürüm 1.2.0 (01.12.2026)
+Pist Rüzgâr Android, sürüm 1.4.0 (05.12.2026)

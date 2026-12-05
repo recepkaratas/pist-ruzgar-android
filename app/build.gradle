@@ -3,8 +3,8 @@ plugins {
 }
 
 // SÜRÜM: her güncellemede versionName'i artırın, versionCode'u 1 artırın.
-def appVersionName = "1.2.0"
-def appVersionCode = 120
+def appVersionName = "1.4.0"
+def appVersionCode = 140
 
 android {
     namespace 'com.meteoroloji.pistruzgar'
@@ -39,4 +39,4 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-// Pist Rüzgâr Android, sürüm 1.2.0 (01.12.2026)
+// Pist Rüzgâr Android, sürüm 1.4.0 (05.12.2026)

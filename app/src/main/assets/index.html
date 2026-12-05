@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meteoroloji İstasyonu</title>
-<meta name="version" content="1.2.0">
+<meta name="version" content="1.4.0">
 <!-- Yazı tipi ekranı bekletmez: internet yoksa sistem yazı tipiyle açılır -->
 <style>
 :root{
@@ -224,28 +224,26 @@ footer{font-size:12px;color:var(--muted);display:flex;justify-content:space-betw
 /* =========================================================
    SÜRÜM — her değişiklikte artırın ve DEGISIKLIKLER.md dosyasına not düşün
    ========================================================= */
-const APP_VERSION = "1.2.0";
-const APP_DATE = "01.12.2026";
+const APP_VERSION = "1.4.0";
+const APP_DATE = "05.12.2026";
 const CHANGELOG = [
+  ["1.4.0", "05.12.2026", [
+    "Karşı/arka ve yan rüzgâr kutuları artık anlık rüzgârla hesaplanıyor (önceden 2 dk ortalama).",
+    "Anlık değerin altındaki küçük 2 dk satırı (rapor biçimi) kaldırıldı.",
+    "2 dk, 10 dk ortalama ve 10 dk maksimumun altındaki yan rüzgâr satırları aynen duruyor."]],
+  ["1.3.0", "02.12.2026", [
+    "iPhone: Safari'de yer imi ile canlı izleme; ek program gerekmiyor."]],
   ["1.2.0", "01.12.2026", [
     "Android uygulaması: yalnızca canlı veri, kayıt ve geçmiş oynatma yok.",
-    "Veri telefonun kendi bağlantısıyla doğrudan istasyondan alınıyor; ek program gerekmiyor.",
-    "İstasyon adresi uygulama içinden değiştirilebiliyor.",
-    "Uygulama açıkken ekran kapanmıyor; arka plandayken veri çekilmiyor."]],
+    "İstasyon adresi uygulama içinden değiştirilebiliyor; açıkken ekran kapanmıyor."]],
   ["1.1.1", "01.12.2026", [
-    "Sürüm bilgisi programın en altına ayrı satır olarak taşındı; tıklayınca sürüm geçmişi açılıyor.",
-    "Dosya adları sürüm numarasını içeriyor (ör. pist-ruzgar-v1.1.1.html).",
-    "server.py klasördeki en yeni sürümlü arayüz dosyasını kendiliğinden buluyor."]],
+    "Sürüm bilgisi programın en altında; tıklayınca sürüm geçmişi açılıyor.",
+    "Dosya adları sürüm numarasını içeriyor."]],
   ["1.1.0", "01.12.2026", [
-    "2 dk ortalama, 10 dk ortalama ve 10 dk maksimumun altında yan rüzgâr bileşeni (15 kt sarı, 20 kt kırmızı).",
-    "Ayrı \"Hamlede yan rüzgâr\" kutusu kaldırıldı; bilgi 10 dk maksimumun altında.",
-    "Sürüm takibi başladı."]],
+    "2 dk ortalama, 10 dk ortalama ve 10 dk maksimumun altında yan rüzgâr bileşeni (15 kt sarı, 20 kt kırmızı)."]],
   ["1.0.0", "30.10.2026", [
-    "Pist başı pusulaları, karşı/yan rüzgâr bileşenleri, rapor biçiminde rüzgâr, 30 dk grafik.",
-    "Basınç, sıcaklık, çiy noktası, nem ve yağış şeridi; karanlık/aydınlık tema.",
-    "Kayıt sunucusu, geçmiş kayıtları yeniden oynatma ve CSV indirme.",
-    "Windows desteği, son 10 dk yön okları, Çorlu gün doğumu/batımı/akşam karanlığı.",
-    "Telefonda ek program kurmadan yer imi ile canlı izleme."]],
+    "Pist başı pusulaları, rüzgâr bileşenleri, 30 dk grafik, basınç/sıcaklık şeridi, tema.",
+    "Kayıt sunucusu, geçmiş oynatma, CSV; Windows desteği; son 10 dk yön okları; gün doğumu/batımı."]],
 ];
 
 /* =========================================================
@@ -311,9 +309,8 @@ CONFIG.sensors.forEach(s => {
         <div class="big"><span data-k="spd">--</span><span class="u">kt</span></div>
         <div class="dir" data-k="dir">---°</div>
       </div>
-      <div class="metar"><span data-k="metar">-----KT</span><span>2 dk ortalama, rapor biçiminde</span></div>
       <div class="comp">
-        <div class="cbox" data-k="hbox"><div class="l" data-k="hlabel">Karşı rüzgâr</div><div class="v" data-k="head">--</div><div class="s">kt, 2 dk ortalama</div></div>
+        <div class="cbox" data-k="hbox"><div class="l" data-k="hlabel">Karşı rüzgâr</div><div class="v" data-k="head">--</div><div class="s">kt, anlık</div></div>
         <div class="cbox" data-k="xbox"><div class="l">Yan rüzgâr</div><div class="v" data-k="cross">--</div><div class="s" data-k="xside">&nbsp;</div></div>
       </div>
       <div class="stats">
@@ -422,7 +419,6 @@ function render(){
       q(s.txid,"dir").textContent = "---°";
       ["a2","a10","h10"].forEach(k => q(s.txid,k).textContent = "---");
       ["a2x","a10x","h10x"].forEach(k => { const e = q(s.txid,k); e.className = "x"; e.innerHTML = "&nbsp;"; });
-      q(s.txid,"metar").textContent = "-----KT";
       q(s.txid,"xside").innerHTML = "&nbsp;";
       q(s.txid,"hbox").className = q(s.txid,"xbox").className = "cbox";
       if (arrowEl) arrowEl.style.display = "none";
@@ -447,13 +443,12 @@ function render(){
 
     const a2 = kt(c.wind_speed_avg_last_2_min), d2 = c.wind_dir_scalar_avg_last_2_min;
     const h10 = kt(c.wind_speed_hi_last_10_min), dh10 = c.wind_dir_at_hi_speed_last_10_min;
-    q(s.txid,"metar").textContent = metar(d2, a2, h10);
     q(s.txid,"a2").textContent  = a2 == null ? "---" : `${fmt(a2)} kt ${pad(d2)}°`;
     q(s.txid,"a10").textContent = c.wind_speed_avg_last_10_min == null ? "---" :
       `${fmt(kt(c.wind_speed_avg_last_10_min))} kt ${pad(c.wind_dir_scalar_avg_last_10_min)}°`;
     q(s.txid,"h10").textContent = h10 == null ? "---" : `${fmt(h10)} kt ${pad(dh10)}°`;
 
-    const cp = components(a2, d2, s.heading);
+    const cp = components(spd, dir, s.heading);   // anlık rüzgâr
     const hb = q(s.txid,"hbox"), xb = q(s.txid,"xbox");
     hb.className = xb.className = "cbox";
     if (cp){
@@ -885,4 +880,4 @@ setInterval(recStatus, 30000);
 </script>
 </body>
 </html>
-<!-- Pist Rüzgâr Android arayüzü, sürüm 1.2.0 (01.12.2026) -->
+<!-- Pist Rüzgâr Android arayüzü, sürüm 1.4.0 (05.12.2026) -->
